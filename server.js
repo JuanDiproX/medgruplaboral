@@ -1635,6 +1635,16 @@ app.get('/api/turnos', authMiddleware, async (req, res) => {
     const r = await pool.query(`
       SELECT t.*, COALESCE(array_agg(tm.medico_nombre) FILTER (WHERE tm.medico_nombre IS NOT NULL),'{}') as medicos,
         (SELECT COUNT(*) FROM informes_ausentismo i WHERE i.turno_id = t.id) AS informes_extra,
+        (SELECT CASE WHEN COUNT(DISTINCT dni)=1 THEN MIN(dni) END
+         FROM (
+           SELECT regexp_replace(c.trabajador_dni, '[^0-9]', '', 'g') AS dni
+           FROM casos_ausentismo c WHERE c.turno_id=t.id
+           UNION ALL
+           SELECT regexp_replace(s.paciente_dni, '[^0-9]', '', 'g') AS dni
+           FROM seguimiento_vinculos v JOIN seguimientos s ON s.id=v.seguimiento_id
+           LEFT JOIN casos_ausentismo c ON c.id=v.caso_id
+           WHERE v.turno_id=t.id OR c.turno_id=t.id
+         ) documentos WHERE dni <> '') AS dni_filiatorio,
         (t.estado='completado' AND (t.tipo ~* 'control\\s+de\\s+(ausentismo|licencia)' OR EXISTS (SELECT 1 FROM casos_ausentismo ca WHERE ca.turno_id=t.id))
           AND NOT COALESCE(t.paciente_presencial,false)
           AND EXISTS (SELECT 1 FROM eventos_turno et WHERE et.turno_id=t.id AND et.tipo IN ('fin_consulta','cierre_inasistencia'))

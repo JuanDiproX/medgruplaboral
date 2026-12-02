@@ -2429,10 +2429,9 @@ I.   DATOS PERSONALES — se completa campo por campo. El que no dictó, va vac�
 II.  METODOLOGÍA — cómo se hizo la evaluación. Ver la regla de abajo.
 III. ANTECEDENTES — lo que el médico haya referido de antecedentes médicos, psiquiátricos,
      tratamientos o hábitos. Solo eso.
-IV.  EXAMEN SEMIOLÓGICO — un bullet con ● por CADA función psíquica que el médico evaluó.
-     Ni una de más. Las funciones que se usan cuando corresponde: Conciencia y Orientación,
-     Atención y Sensopercepción, Memoria, Pensamiento, Juicio, Afectividad y Volición.
-     Si evaluó dos, hay dos bullets.
+IV.  HALLAZGOS DE LA EVALUACIÓN — organizá los hallazgos que el profesional describió
+     para esta consulta. Describí funciones psíquicas únicamente cuando fueron evaluadas.
+     La especialidad del profesional no define el carácter de la evaluación.
 V.   ANÁLISIS MÉDICO-LEGAL — análisis de la documentación, certificados, coherencia entre lo
      referido y lo documentado. Solo si hubo documentación o si el médico hizo ese análisis.
 VI.  CONCLUSIONES — numeradas 1. 2. 3. 4. Encuadre diagnóstico, capacidad o incapacidad,
@@ -2557,7 +2556,7 @@ async function generarInformeIA(mensajeCorreccion, soloTono = false){
   // turno viejo que quedó en consultaActual de una llamada anterior.
   const turnoCtx = (desdeNotas ? consultaActual : turnoDictamenActual) || {};
   const empresa = turnoCtx.empresa || '';
-  const tipo = turnoCtx.tipo || 'evaluación médico-laboral';
+  const tipo = turnoCtx.tipo || 'Evaluación médico-laboral';
   // El control de ausentismo se informa corto —qué refirió el trabajador y si estaba en su
   // domicilio—, no como pericia. Es otro documento, así que es otro prompt.
   const esAuditoria = tipo === 'Control de ausentismo';
@@ -2700,6 +2699,7 @@ Redactá el informe con eso y nada más. Lo que el médico no dictó, no va: cam
       if(info[campo]) info[campo] = limpiarMarkdown(info[campo]);
     });
 
+    if(!esCorreccion) info = completarFiliacionInforme(info, turnoCtx);
     window._informeIA = info;
     // Se guarda recién acá, con la respuesta ya confirmada válida: si se guardara antes y la
     // IA devolviera algo ilegible, la próxima corrección arrancaría de un turno roto.
@@ -3109,9 +3109,19 @@ function limpiarFirma(){
 // ctxTurno se pasa explícito desde el llamador (no se adivina con consultaActual||turnoDictamenActual:
 // consultaActual queda pisado con la última llamada aunque haga rato que terminó, y podía
 // mostrar la empresa/tipo de un paciente anterior en el preview de este).
+function completarFiliacionInforme(info, turno){
+  return {
+    ...info,
+    apellido_nombre: turno?.paciente?.trim() || info.apellido_nombre,
+    dni: turno?.dni_filiatorio || info.dni
+  };
+}
+
 function armarPreviewInforme(info, ctxTurno){
   const fecha = new Date().toLocaleDateString('es-AR',{day:'2-digit',month:'long',year:'numeric'});
   const ctx = ctxTurno||{};
+  info = { ...info, apellido_nombre: info.apellido_nombre || ctx.paciente, dni: info.dni || ctx.dni_filiatorio };
+  const tipo = ctx.tipo || 'Evaluación médico-laboral';
   const empresa = ctx.empresa || '';
   const partes = [];
 
@@ -3141,10 +3151,10 @@ function armarPreviewInforme(info, ctxTurno){
     return partes.join('\n');
   }
 
-  partes.push('INFORME DE EVALUACIÓN MÉDICO-LABORAL PSIQUIÁTRICA');
+  partes.push('INFORME DE EVALUACIÓN MÉDICO-LABORAL');
   partes.push('');
   partes.push('A: Dirección de Recursos Humanos – ' + (empresa||'—').toUpperCase());
-  partes.push('REFERENCIA: Evaluación Psiquiátrica Forense y de Medicina del Trabajo');
+  partes.push('REFERENCIA: ' + tipo);
   partes.push('FECHA DE EMISIÓN: ' + fecha);
   partes.push('');
   partes.push('I. DATOS PERSONALES DEL EVALUADO');
@@ -3170,7 +3180,7 @@ function armarPreviewInforme(info, ctxTurno){
 
   if(tieneDato(info.metodologia)){ partes.push('II. METODOLOGÍA ADOPTADA'); partes.push(info.metodologia); partes.push(''); }
   if(tieneDato(info.antecedentes)){ partes.push('III. ANTECEDENTES MÉDICOS Y CLÍNICOS GENERALES'); partes.push(info.antecedentes); partes.push(''); }
-  if(tieneDato(info.hallazgos)){ partes.push('IV. EXAMEN SEMIOLÓGICO NEUROPSIQUIÁTRICO (ESTADO ACTUAL)'); partes.push(info.hallazgos); partes.push(''); }
+  if(tieneDato(info.hallazgos)){ partes.push('IV. HALLAZGOS DE LA EVALUACIÓN (ESTADO ACTUAL)'); partes.push(info.hallazgos); partes.push(''); }
   if(tieneDato(info.analisis)){ partes.push('V. ANÁLISIS MÉDICO-LEGAL DE LA DOCUMENTACIÓN Y EVOLUCIÓN'); partes.push(info.analisis); partes.push(''); }
   if(tieneDato(info.conclusion)){ partes.push('VI. CONCLUSIONES MÉDICO-LEGALES'); partes.push(info.conclusion); partes.push(''); }
 
@@ -4977,7 +4987,7 @@ async function abrirDictamenParaTurno(t, dur, desdeLlamada = false){
     const borrador=obtenerNotaBorrador(t.id, usuarioActual?.nombre);
     document.getElementById('dict-numero').textContent='Nuevo';
     document.getElementById('dict-edit-badge').style.display='none';
-    document.getElementById('dict-dni').value=borrador?.dni||'';
+    document.getElementById('dict-dni').value=t.dni_filiatorio||borrador?.dni||'';
     document.getElementById('dict-edad').value=borrador?.edad||'';
     document.getElementById('dict-obrasocial').value=borrador?.obraSocial||'';
     document.getElementById('dict-profesion').value=borrador?.profesion||'';
