@@ -4334,15 +4334,31 @@ document.addEventListener('click', cerrarTodosLosMenusAcciones);
 async function recordarTurnoWA(id){
   const t = turnos.find(x=>x.id===id);
   if(!t) return;
+  const digitos=normalizarTelefonoAR(t.telefono);
+  if(t.telefono&&!telefonoARValido(digitos)){mostrarError('Corregí el teléfono del turno antes de enviar el recordatorio.');return;}
   const ventana=window.open('about:blank','_blank');
   if(!ventana){mostrarError('Permití abrir una nueva pestaña para preparar WhatsApp.');return;}
   ventana.opener=null;
-  let link;
-  try{link=await linkPacienteConChat(t);}catch(e){ventana.close();mostrarError(e.message);return;}
+  let link, caso;
+  try{
+    const response=await fetch(`/api/turnos/${encodeURIComponent(t.id)}/caso`,{headers:apiHeaders()});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||'No se pudo consultar el domicilio del control.');
+    caso=data.caso;
+    link=await linkPacienteConChat(t);
+  }catch(e){ventana.close();mostrarError(e.message);return;}
   const fl = new Date(t.fecha+'T12:00').toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'});
-  const mensaje = mensajeInvitacion({nombre:t.paciente,link,tipo:t.tipo,cuando:`${fl} · ${t.hora} hs`,recordatorio:true});
-  const digitos=normalizarTelefonoAR(t.telefono);
-  if(t.telefono&&!telefonoARValido(digitos)){ventana.close();mostrarError('Corregí el teléfono del turno antes de enviar el recordatorio.');return;}
+  const domicilio = caso?.domicilio?.trim();
+  const mensaje = caso?.tipo_control === 'ausentismo'
+    ? [
+        `Hola ${t.paciente}. Te escribimos de MEDGRUP Servicio Médico.`,
+        `*Entrevista médica*\n📅 ${fl} · ${t.hora} hs`,
+        domicilio && `*Domicilio de reposo registrado:* ${domicilio}\nSi la dirección es incorrecta o cambió, avisános antes del turno.`,
+        `Ingresá desde tu celular con este enlace:\n${link}`,
+        !caso.excepcion_geo && 'Para el control domiciliario, tenés que estar en tu domicilio y tocar *Permitir* cuando el celular te pida la ubicación.',
+        'No hace falta instalar nada. El enlace es personal: no lo compartas.',
+      ].filter(Boolean).join('\n\n')
+    : `Hola ${t.paciente}, te recordamos tu turno de ${t.tipo||'consulta'} con MEDGRUP.\n\n📅 ${fl} a las ${t.hora} hs\n🎥 Link: ${link}\n\nNo necesitás instalar nada, se ingresa directo desde el celular.\n\nSaludos,\nMEDGRUP Servicio Médico`;
   // La pestaña se abrió en el clic inicial para no interrumpir una llamada activa.
   ventana.location.href=(digitos?'https://wa.me/'+digitos:'https://wa.me/')+'?text='+encodeURIComponent(mensaje);
 }

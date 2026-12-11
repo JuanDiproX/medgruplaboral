@@ -3793,6 +3793,7 @@ app.get('/api/turnos/:id/caso', authMiddleware, async (req, res) => {
     res.json({ ok: true, certificados, verificacion: v.rows[0] || null,
       caso: { id: caso.id, trabajador_nombre: caso.trabajador_nombre, empresa_nombre: caso.empresa_nombre,
               motivo: caso.motivo, documentacion: caso.documentacion, domicilio: caso.domicilio,
+              excepcion_geo: caso.excepcion_geo,
               radio_metros: caso.radio_metros || RADIO_POR_DEFECTO,
               tipo_control: caso.tipo_control || TIPO_CONTROL_DEFECTO } });
   } catch (err) { fallo(res, err); }
